@@ -1,0 +1,108 @@
+// grantprobykiffy.js
+// Run with: node grantprobykiffy.js
+// Make sure to set your CLAUDE_API_KEY in environment variables
+
+import express from "express";
+import fetch from "node-fetch";
+import cors from "cors";
+import dotenv from "dotenv";
+
+dotenv.config();
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// Serve frontend HTML at root
+app.get("/", (req, res) => {
+  res.send(`
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GrantPro by Kiffy</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: 2em auto; }
+    textarea { width: 100%; height: 120px; margin-bottom: 10px; }
+    button { padding: 10px 20px; margin-right: 5px; }
+    #result { margin-top: 20px; white-space: pre-wrap; border: 1px solid #ddd; padding: 10px; }
+  </style>
+</head>
+<body>
+  <h1>GrantPro by Kiffy</h1>
+  <p>Enter your grant idea below:</p>
+  <textarea id="inputText" placeholder="Type your idea here..."></textarea>
+  <br>
+  <button id="generateBtn">Generate Proposal</button>
+  <button id="clearBtn">Clear</button>
+  <div id="result"></div>
+
+  <script>
+    const generateBtn = document.getElementById("generateBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const inputText = document.getElementById("inputText");
+    const resultDiv = document.getElementById("result");
+
+    async function generateProposal() {
+      const prompt = inputText.value.trim();
+      if (!prompt) return alert("Please type your idea first.");
+      resultDiv.textContent = "Generating proposal...";
+
+      try {
+        const response = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt })
+        });
+        const data = await response.json();
+        resultDiv.textContent = data.text || "No response from server.";
+      } catch (err) {
+        console.error(err);
+        resultDiv.textContent = "Error generating proposal.";
+      }
+    }
+
+    function clearFields() {
+      inputText.value = "";
+      resultDiv.textContent = "";
+    }
+
+    generateBtn.addEventListener("click", generateProposal);
+    clearBtn.addEventListener("click", clearFields);
+  </script>
+</body>
+</html>
+  `);
+});
+
+// API endpoint
+app.post("/api/generate", async (req, res) => {
+  try {
+    const { prompt } = req.body;
+    if (!prompt) return res.status(400).json({ error: "No prompt provided" });
+
+    // Enhance prompt for professional proposal
+    const finalPrompt = `You are an expert grant writer. Make this proposal clear, professional, and persuasive:\n${prompt}`;
+
+    const response = await fetch("https://api.anthropic.com/v1/complete", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": process.env.CLAUDE_API_KEY
+      },
+      body: JSON.stringify({
+        model: "claude-2",
+        prompt: finalPrompt,
+        max_tokens_to_sample: 500
+      })
+    });
+    const data = await response.json();
+    res.json({ text: data.completion });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(\`GrantPro running on port \${PORT}\`));
